@@ -1,0 +1,36 @@
+# .pre-commit-config.yaml
+default_language_version:
+  python: python3
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=1000]
+      - id: debug-statements
+      - id: detect-private-key
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.8.0
+    hooks:
+      - id: ruff
+        args: [--fix, --exit-non-zero-on-fix]
+      - id: ruff-format
+
+  # Keeps data files and secrets out of git. Delete this block if you
+  # intentionally version data files.
+  - repo: local
+    hooks:
+      - id: block-data-and-secrets
+        name: block data files and secrets
+        entry: Data files and secrets should not be committed
+        language: fail
+        files: '(\.env(\..*)?|.*\.(xls|parquet|sqlite|db))$'
