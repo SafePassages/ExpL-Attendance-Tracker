@@ -1,0 +1,15 @@
+.env
+.session/
+output/
+cache/
+data/
+outputs/
+reports/
+state/
+logs/
+.ipynb
+.xlsx
+__pycache__/
+*.csv
+*xlsx
+.DS_Store
