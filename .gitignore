@@ -1,15 +1,13 @@
-.env
-.session/
+# Caching
 output/
-cache/
-data/
-outputs/
-reports/
-state/
-logs/
-.ipynb
-.xlsx
-__pycache__/
-*.csv
-*xlsx
 .DS_Store
+__pycache__/
+.session/
+.cursor/
+.venv/
+
+# Sensitive
+.env
+
+# Ignores
+!compile-output-files/output
