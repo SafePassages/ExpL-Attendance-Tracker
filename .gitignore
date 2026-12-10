@@ -5,6 +5,7 @@ __pycache__/
 .session/
 .cursor/
 .venv/
+.ruff_cache
 
 # Sensitive
 .env

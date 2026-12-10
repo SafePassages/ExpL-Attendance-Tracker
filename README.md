@@ -51,8 +51,7 @@ make help
 ```
 
 Run from the repo root. A failing step stops `make etl`.
-`make download-tableau` opens a visible Chromium window; leave it alone until
-it closes. The later steps can be rerun on their own without downloading again.
+`make download-tableau` runs Chromium headless (no window). The later steps can be rerun on their own without downloading again.
 
 ## Output
 
@@ -61,14 +60,17 @@ it closes. The later steps can be rerun on their own without downloading again.
 | File | Columns |
 |---|---|
 | `school_days.csv` | `school_date_id, school_code, school_name, date` |
-| `attendance_by_program.csv` | `school_date_id, program, attendance_count, source, pulled_at` |
-| `attendance_by_grade.csv` | `school_date_id, grade, attendance_count, source, pulled_at` |
-| `attendance_by_race.csv` | `school_date_id, race, attendance_count, source, pulled_at` |
+| `attendance_by_program.csv` | `school_date_id, program, session_number, attendance_count, enrollment, source, pulled_at` |
+| `attendance_by_grade.csv` | `school_date_id, grade, session_number, attendance_count, enrollment, source, pulled_at` |
+| `attendance_by_race.csv` | `school_date_id, race, session_number, attendance_count, enrollment, source, pulled_at` |
 
 - `school_date_id` is `{school_code}-{yyyy}-{mm}-{dd}`, e.g. `106-2026-08-10`.
   It links each attendance row to `school_days`.
-- `attendance_count` is Tableau's Present Total, summed across a school's
-  sessions for that day.
+- One row per school day, program/grade/race, and **session**. Sessions are
+  not summed, because a student can be enrolled in more than one session; a
+  sum across sessions counts student-sessions, not students.
+- `session_number` is Tableau's Sess Num. `attendance_count` is Present Total.
+  `enrollment` is Session Enrollment (always present + absent).
 - `program` is Tableau's support program (`ASES22`, `ELOP22`, `21CCLC`,
   `ASSETS`). `grade` and `race` use Tableau's labels (`Grade 1`, `Latino`, ...).
 - `source` is always `tableau`. `pulled_at` is when `zoho-layout` ran, local
@@ -117,9 +119,9 @@ download, with `school_name` from `schools.csv`.
 ### `zoho-layout`
 
 For each view (program, grade, race): combines the Elementary/Middle and High
-School files, sums attendance across sessions for each school day and
-program/grade/race, renames columns to the Zoho names, and adds `source` and
-`pulled_at`.
+School files, renames columns to the Zoho names, and adds `source` and
+`pulled_at`. Stops if any school day, program/grade/race, and session appears
+more than once.
 
 ### `compile-output-files`
 
@@ -165,8 +167,8 @@ duplicated (delete the copy).
 - A validate step that stops the pipeline if the tables disagree (program,
   grade, and race totals per school day; IDs present in `school_days`).
 
-Out of scope for now: the before-care dashboard, Aeries, enrollment, and
-automating the Zoho upload (done by hand).
+Out of scope for now: the before-care dashboard, Aeries, and a separate
+enrollment table. Zoho Analytics imports the committed CSVs on a schedule.
 
 ## `legacy/`
 

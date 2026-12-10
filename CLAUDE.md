@@ -18,11 +18,11 @@ This repo root is where the ground-up rewrite of the ETL pipeline is built. The 
 
 ## 1. Goal
 
-One command runs: download from Tableau, transform, and write the CSV tables Brandon uploads to Zoho by hand as upserts.
+One command runs: download from Tableau, transform, and write the CSV tables that Zoho Analytics imports (upserts) from the committed files.
 
 **Status:** `make etl` runs end to end and writes the four Zoho-ready CSVs to `compile-output-files/output/`. The remaining milestone piece is a **validate** task (section 4).
 
-**Out of scope for now:** the before-care Tableau workbook (`AfterSchool_Attendance_BeforeCare`), Aeries integration, enrollment (`program_enrollment`, `attendance_by_ethnicity`), automation (Azure / GitHub Actions), and the Zoho upload itself (manual).
+**Out of scope for now:** the before-care Tableau workbook (`AfterSchool_Attendance_BeforeCare`), Aeries integration, a separate enrollment table (`program_enrollment`, `attendance_by_ethnicity`), automation (Azure / GitHub Actions), and the Zoho upload itself (Zoho Analytics will pull the committed CSVs by scheduled URL import; Zoho Creator is only for alert emails, split off from this upload).
 
 ## 2. Data source
 
@@ -42,7 +42,7 @@ Two Tableau projects, three views each:
 - Each download is a crosstab **Excel (`.xlsx`)** of sheet `WS - Daily Atten`, saved directly as `download-tableau/output/{code}_{view}.xlsx`, e.g. `elem_midd_program.xlsx`, `high_race.xlsx`. (CSV was tried first; Tableau's CSV export is UTF-16 tab-separated and caused decode errors, so Brandon switched to Excel.)
 - Overwrite same-named files on each run.
 - All 6 downloads happen in **one Playwright session**; do not close and reopen the browser between downloads.
-- Browser: Playwright's bundled Chromium, `headless=False`.
+- Browser: Playwright's bundled Chromium, `headless=True` (Brandon confirmed headless runs work, 2026-12-10).
 - The high school dashboard is slow. It gets a 120 s timeout (`HIGH_TIMEOUT`) vs Playwright's 30 s default.
 - Login uses `TABLEAU_USERNAME` / `TABLEAU_PASSWORD` from `.env`, loaded with `python-dotenv` (`load_dotenv()`).
 
@@ -70,14 +70,14 @@ Header-style columns (year, school, date, program) are filled only in the first 
 | `Sess Num` | `sess_num` | Integer, e.g. `2627`. Present in all three views |
 | `Present Total` | `present` | **Attendance count (the important one)** |
 | `Absent Total` | `absent` | Kept in transform output; not output to Zoho |
-| `Session Enrollment` | `session_enrollment` | Kept in transform output; enrollment out of scope |
+| `Session Enrollment` | `session_enrollment` | Output to Zoho as `enrollment`. Always equals `present + absent` |
 | `Program Days By Month`, `Max Session Enrollment`, `ADA pct`, `Present / Program Days` | (dropped) | |
 
 transform then adds `school_code` and `school_date_id` (section 3).
 
 - The view is already at school level. Network and pathway rows do not appear.
 - Tableau school names are **not normalized**. Always identify a school by **`school_code`**, never by name.
-- **Sessions:** most schools have 1-3 `sess_num` values per day (Laurel uses `2528`-`2531`). Brandon verified that sessions in these dashboards are **not** before-school programs, so summing attendance across sessions does not double-count students. Confirmed by the data: per `school_date_id`, program, grade, and race totals agree exactly (all 1,282 IDs as of 2026-12-09).
+- **Sessions:** most schools have 1-3 `sess_num` values per day (Laurel uses `2528`-`2531`). Sessions are not before-school programs, but **a student can be enrolled in more than one session** (Brandon, 2026-12-10), so summing across sessions can double-count students. **Sessions are kept separate in the output; never sum across them in the pipeline.** Each session has exactly one support program, and `(school_date_id, label, sess_num)` is unique in every view.
 
 ### `schools.csv` (school name lookup)
 
@@ -91,16 +91,16 @@ transform then adds `school_code` and `school_date_id` (section 3).
 Written to `compile-output-files/output/` (committed to git; it is the public output). Column names are exactly what Zoho expects; **all Zoho field names are lowercase.**
 
 1. **`school_days.csv`**: `school_date_id`, `school_code`, `school_name`, `date`
-2. **`attendance_by_program.csv`**: `school_date_id`, `program`, `attendance_count`, `source`, `pulled_at`
-3. **`attendance_by_grade.csv`**: `school_date_id`, `grade`, `attendance_count`, `source`, `pulled_at`
-4. **`attendance_by_race.csv`**: `school_date_id`, `race`, `attendance_count`, `source`, `pulled_at`
+2. **`attendance_by_program.csv`**: `school_date_id`, `program`, `session_number`, `attendance_count`, `enrollment`, `source`, `pulled_at`
+3. **`attendance_by_grade.csv`**: `school_date_id`, `grade`, `session_number`, `attendance_count`, `enrollment`, `source`, `pulled_at`
+4. **`attendance_by_race.csv`**: `school_date_id`, `race`, `session_number`, `attendance_count`, `enrollment`, `source`, `pulled_at`
 
-- `attendance_count` = `present` **summed across sessions**; one row per `(school_date_id, label)`.
+- One row per `(school_date_id, label, session_number)`. **No aggregation** across sessions (see section 2).
+- `session_number` = `sess_num`. `attendance_count` = `present`. `enrollment` = `session_enrollment` (= present + absent; it varies day to day).
 - `program` = `support_program` (`group` is always "All Students" in the program view).
 - `grade` and `race` are Tableau's labels as is (`Grade 1`, `Grade 10`, ..., `African American`, `Not Reported`, ...). Brandon wants grade labels kept as is.
 - `source` is always the literal `tableau` (until Aeries returns).
 - `pulled_at` = the time `zoho-layout` runs, local time, `YYYY-MM-DD HH:MM:SS`. The date is what matters (Tableau is believed to refresh overnight).
-- **No enrollment column** for now.
 
 ### `school_code`
 
@@ -136,7 +136,7 @@ ExpL-Attendance-Tracker/
 1. **download-tableau**: one Playwright session, 6 xlsx downloads.
 2. **transform-data**: load the 6 xlsx, drop/rename columns, `ffill`, fail on any remaining NA, add `school_code` (CCPA rule) and `school_date_id`, write 6 CSVs with the same stems.
 3. **generate-school-days**: `school_days.csv` from observed dates x school codes, named via `schools.csv`.
-4. **zoho-layout**: per view, stack elem_midd + high, sum `present` across sessions per `(school_date_id, label)`, rename to Zoho columns, add `source` and `pulled_at`.
+4. **zoho-layout**: per view, stack elem_midd + high, rename to Zoho columns (one row per `(school_date_id, label, session_number)`; fails on a duplicate key), add `source` and `pulled_at`.
 5. **compile-output-files**: copy `school_days.csv` and the three attendance tables into one public folder.
 6. **validate** (next, not built): hard checks; failure stops the pipeline.
 
@@ -149,9 +149,9 @@ ExpL-Attendance-Tracker/
 
 ### Hard checks (validate task)
 
-- For each `school_date_id`, `attendance_count` summed across program, grade, and race must be **exactly equal**. A mismatch is a hard failure. (Exact equality holds today because sessions are summed and are not before-school programs; see section 2.)
+- For each `school_date_id`, `attendance_count` and `enrollment` summed over each table must be **exactly equal** across program, grade, and race (this is a consistency check between views, not a student count). A mismatch is a hard failure. Holds for all IDs as of 2026-12-10.
 - Every `school_date_id` in an attendance table exists in `school_days`.
-- `(school_date_id, label)` is unique in each attendance table; `school_date_id` is unique in `school_days`.
+- `(school_date_id, label, session_number)` is unique in each attendance table; `school_date_id` is unique in `school_days`.
 
 ## 5. Status
 
@@ -162,7 +162,7 @@ ExpL-Attendance-Tracker/
 
 **Next:**
 - Build the **validate** task (checks above) and add it to `make etl`.
-- File size is not a concern: `attendance_by_race.csv` (largest) is ~525 KB for ~4 months, so ~1.3 MB per school year. `check-added-large-files` (`--maxkb=1000`) only checks newly *added* files, and the output CSVs are already tracked, so it won't block their updates.
+- File size is not a concern: `attendance_by_race.csv` (largest) is ~850 KB for ~4 months with sessions and enrollment, so ~2.1 MB per school year. `check-added-large-files` (`--maxkb=1000`) only checks newly *added* files, and the output CSVs are already tracked, so it won't block their updates.
 - pre-commit lints/formats `legacy/` too (Brandon's choice; formatting changes there are allowed, logic changes are not). The data-block hook covers `.xls` and `.xlsx`.
 
 ## 6. Open questions
@@ -172,5 +172,6 @@ Ask Brandon before depending on any of these.
 - **Tableau refresh time:** believed overnight; unverified. Matters for what `pulled_at`'s date means.
 - **`Sess Num`:** Are codes year-specific (they look like `2627` = 2026-27, but Laurel uses `2528`-`2531`)? If CCPA's change next year, update `add_school_code` and `schools.csv`.
 - **Absent Total:** Dropped from Zoho output; confirm it stays out.
-- **Enrollment:** `Session Enrollment` vs `Max Session Enrollment` is not understood. A separate Tableau enrollment project exists with unknown accuracy. Deferred.
+- **Enrollment:** `enrollment` uses `Session Enrollment` (Brandon's choice). `Max Session Enrollment` is still not understood and stays dropped. A separate Tableau enrollment project exists with unknown accuracy. Deferred.
+- **Session overlap:** how many students are in more than one session? Until known, per-school totals across sessions are student-sessions, not students.
 - **Tableau vs Aeries:** Still need to understand the differences. Deferred while Aeries is on hold.
