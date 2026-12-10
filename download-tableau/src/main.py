@@ -55,12 +55,16 @@ def download_crosstab(page, destination, timeout=30_000):
     page.get_by_role("menuitem", name="Crosstab").click()
 
     dialog = page.get_by_role("dialog")
-    dialog.get_by_text("Excel", exact=True).click()  # before the sheet: changing format resets it
+    dialog.get_by_text(
+        "Excel", exact=True
+    ).click()  # before the sheet: changing format resets it
     # The sheet tile toggles on click, and Tableau sometimes opens it already selected.
     sheet = dialog.locator(f'[role="option"][title="{CROSSTAB_SHEET}"]')
     if sheet.get_attribute("aria-selected") != "true":
         sheet.click()
-    dialog.locator(f'[role="option"][title="{CROSSTAB_SHEET}"][aria-selected="true"]').wait_for()
+    dialog.locator(
+        f'[role="option"][title="{CROSSTAB_SHEET}"][aria-selected="true"]'
+    ).wait_for()
 
     with page.expect_download(timeout=timeout) as pending:
         dialog.get_by_role("button", name="Download").click()
