@@ -94,6 +94,7 @@ school_date_id,school_code,school_name,date
 106-2026-12-04,106,Chabot,2026-12-04
 106-2026-12-07,106,Chabot,2026-12-07
 106-2026-12-08,106,Chabot,2026-12-08
+106-2026-12-09,106,Chabot,2026-12-09
 107-2026-08-10,107,East Oakland PRIDE,2026-08-10
 107-2026-08-11,107,East Oakland PRIDE,2026-08-11
 107-2026-08-12,107,East Oakland PRIDE,2026-08-12
@@ -189,6 +190,7 @@ school_date_id,school_code,school_name,date
 107-2026-12-04,107,East Oakland PRIDE,2026-12-04
 107-2026-12-07,107,East Oakland PRIDE,2026-12-07
 107-2026-12-08,107,East Oakland PRIDE,2026-12-08
+107-2026-12-09,107,East Oakland PRIDE,2026-12-09
 115-2026-08-10,115,Emerson,2026-08-10
 115-2026-08-11,115,Emerson,2026-08-11
 115-2026-08-12,115,Emerson,2026-08-12
@@ -284,6 +286,7 @@ school_date_id,school_code,school_name,date
 115-2026-12-04,115,Emerson,2026-12-04
 115-2026-12-07,115,Emerson,2026-12-07
 115-2026-12-08,115,Emerson,2026-12-08
+115-2026-12-09,115,Emerson,2026-12-09
 117-2026-08-10,117,Fruitvale,2026-08-10
 117-2026-08-11,117,Fruitvale,2026-08-11
 117-2026-08-12,117,Fruitvale,2026-08-12
@@ -379,6 +382,7 @@ school_date_id,school_code,school_name,date
 117-2026-12-04,117,Fruitvale,2026-12-04
 117-2026-12-07,117,Fruitvale,2026-12-07
 117-2026-12-08,117,Fruitvale,2026-12-08
+117-2026-12-09,117,Fruitvale,2026-12-09
 119-2026-08-10,119,Glenview,2026-08-10
 119-2026-08-11,119,Glenview,2026-08-11
 119-2026-08-12,119,Glenview,2026-08-12
@@ -474,6 +478,7 @@ school_date_id,school_code,school_name,date
 119-2026-12-04,119,Glenview,2026-12-04
 119-2026-12-07,119,Glenview,2026-12-07
 119-2026-12-08,119,Glenview,2026-12-08
+119-2026-12-09,119,Glenview,2026-12-09
 131-2026-08-10,131,Laurel,2026-08-10
 131-2026-08-11,131,Laurel,2026-08-11
 131-2026-08-12,131,Laurel,2026-08-12
@@ -569,6 +574,7 @@ school_date_id,school_code,school_name,date
 131-2026-12-04,131,Laurel,2026-12-04
 131-2026-12-07,131,Laurel,2026-12-07
 131-2026-12-08,131,Laurel,2026-12-08
+131-2026-12-09,131,Laurel,2026-12-09
 152-2026-08-10,152,Melrose Leadership Academy TK-5,2026-08-10
 152-2026-08-11,152,Melrose Leadership Academy TK-5,2026-08-11
 152-2026-08-12,152,Melrose Leadership Academy TK-5,2026-08-12
@@ -664,6 +670,7 @@ school_date_id,school_code,school_name,date
 152-2026-12-04,152,Melrose Leadership Academy TK-5,2026-12-04
 152-2026-12-07,152,Melrose Leadership Academy TK-5,2026-12-07
 152-2026-12-08,152,Melrose Leadership Academy TK-5,2026-12-08
+152-2026-12-09,152,Melrose Leadership Academy TK-5,2026-12-09
 154-2026-08-10,154,Madison Park Primary,2026-08-10
 154-2026-08-11,154,Madison Park Primary,2026-08-11
 154-2026-08-12,154,Madison Park Primary,2026-08-12
@@ -759,6 +766,7 @@ school_date_id,school_code,school_name,date
 154-2026-12-04,154,Madison Park Primary,2026-12-04
 154-2026-12-07,154,Madison Park Primary,2026-12-07
 154-2026-12-08,154,Madison Park Primary,2026-12-08
+154-2026-12-09,154,Madison Park Primary,2026-12-09
 175-2026-08-10,175,Manzanita SEED,2026-08-10
 175-2026-08-11,175,Manzanita SEED,2026-08-11
 175-2026-08-12,175,Manzanita SEED,2026-08-12
@@ -854,6 +862,7 @@ school_date_id,school_code,school_name,date
 175-2026-12-04,175,Manzanita SEED,2026-12-04
 175-2026-12-07,175,Manzanita SEED,2026-12-07
 175-2026-12-08,175,Manzanita SEED,2026-12-08
+175-2026-12-09,175,Manzanita SEED,2026-12-09
 228-2026-08-10,228,United For Success Academy,2026-08-10
 228-2026-08-11,228,United For Success Academy,2026-08-11
 228-2026-08-12,228,United For Success Academy,2026-08-12
@@ -949,6 +958,7 @@ school_date_id,school_code,school_name,date
 228-2026-12-04,228,United For Success Academy,2026-12-04
 228-2026-12-07,228,United For Success Academy,2026-12-07
 228-2026-12-08,228,United For Success Academy,2026-12-08
+228-2026-12-09,228,United For Success Academy,2026-12-09
 232-2627-2026-08-10,232-2627,Coliseum College Prep Academy 6-8,2026-08-10
 232-2627-2026-08-11,232-2627,Coliseum College Prep Academy 6-8,2026-08-11
 232-2627-2026-08-12,232-2627,Coliseum College Prep Academy 6-8,2026-08-12
@@ -1044,6 +1054,7 @@ school_date_id,school_code,school_name,date
 232-2627-2026-12-04,232-2627,Coliseum College Prep Academy 6-8,2026-12-04
 232-2627-2026-12-07,232-2627,Coliseum College Prep Academy 6-8,2026-12-07
 232-2627-2026-12-08,232-2627,Coliseum College Prep Academy 6-8,2026-12-08
+232-2627-2026-12-09,232-2627,Coliseum College Prep Academy 6-8,2026-12-09
 232-2628-2026-08-10,232-2628,Coliseum College Prep Academy 9-12,2026-08-10
 232-2628-2026-08-11,232-2628,Coliseum College Prep Academy 9-12,2026-08-11
 232-2628-2026-08-12,232-2628,Coliseum College Prep Academy 9-12,2026-08-12
@@ -1139,6 +1150,7 @@ school_date_id,school_code,school_name,date
 232-2628-2026-12-04,232-2628,Coliseum College Prep Academy 9-12,2026-12-04
 232-2628-2026-12-07,232-2628,Coliseum College Prep Academy 9-12,2026-12-07
 232-2628-2026-12-08,232-2628,Coliseum College Prep Academy 9-12,2026-12-08
+232-2628-2026-12-09,232-2628,Coliseum College Prep Academy 9-12,2026-12-09
 235-2026-08-10,235,Melrose Leadership Academy 6-8,2026-08-10
 235-2026-08-11,235,Melrose Leadership Academy 6-8,2026-08-11
 235-2026-08-12,235,Melrose Leadership Academy 6-8,2026-08-12
@@ -1234,6 +1246,7 @@ school_date_id,school_code,school_name,date
 235-2026-12-04,235,Melrose Leadership Academy 6-8,2026-12-04
 235-2026-12-07,235,Melrose Leadership Academy 6-8,2026-12-07
 235-2026-12-08,235,Melrose Leadership Academy 6-8,2026-12-08
+235-2026-12-09,235,Melrose Leadership Academy 6-8,2026-12-09
 303-2026-08-10,303,McClymonds,2026-08-10
 303-2026-08-11,303,McClymonds,2026-08-11
 303-2026-08-12,303,McClymonds,2026-08-12
@@ -1329,6 +1342,7 @@ school_date_id,school_code,school_name,date
 303-2026-12-04,303,McClymonds,2026-12-04
 303-2026-12-07,303,McClymonds,2026-12-07
 303-2026-12-08,303,McClymonds,2026-12-08
+303-2026-12-09,303,McClymonds,2026-12-09
 338-2026-08-10,338,MetWest,2026-08-10
 338-2026-08-11,338,MetWest,2026-08-11
 338-2026-08-12,338,MetWest,2026-08-12
@@ -1424,6 +1438,7 @@ school_date_id,school_code,school_name,date
 338-2026-12-04,338,MetWest,2026-12-04
 338-2026-12-07,338,MetWest,2026-12-07
 338-2026-12-08,338,MetWest,2026-12-08
+338-2026-12-09,338,MetWest,2026-12-09
 353-2026-08-10,353,Oakland International High School,2026-08-10
 353-2026-08-11,353,Oakland International High School,2026-08-11
 353-2026-08-12,353,Oakland International High School,2026-08-12
@@ -1519,3 +1534,4 @@ school_date_id,school_code,school_name,date
 353-2026-12-04,353,Oakland International High School,2026-12-04
 353-2026-12-07,353,Oakland International High School,2026-12-07
 353-2026-12-08,353,Oakland International High School,2026-12-08
+353-2026-12-09,353,Oakland International High School,2026-12-09

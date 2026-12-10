@@ -64,7 +64,7 @@ def add_school_code(df: pd.DataFrame) -> pd.DataFrame:
     Parse school_code from "{name} - {code}". CCPA (232) spans two grade bands
     under one code, so its code becomes "232-{sess_num}" (232-2627 = 6-8, 232-2628 = 9-12).
     """
-    # NOTE: We must infer code because that's the most consistent way to match data to schools.csv/school_days.csv/school_datae_id.
+    # NOTE: We must infer code because that's the most consistent way to match data to schools.csv/school_days.csv/school_date_id.
     df["school_code"] = df["school_name"].str.rsplit(" - ", n=1).str[1]
     ccpa = df["school_code"] == "232"
     df.loc[ccpa, "school_code"] = "232-" + df.loc[ccpa, "sess_num"].astype(str)
