@@ -1,13 +1,17 @@
-"""Shape the transformed Tableau data into the Zoho attendance tables.
+"""Shape the cleaned Tableau data into the Zoho attendance tables.
 
-For each view (program, grade, race):
+For each view (grade, race):
 - stack the elementary/middle and high school files,
-- sum `present` across sessions for each school_date_id and program/grade/race
-  (sessions are not separate before/after-school programs, so summing is safe),
+- keep one row per session_id, date, and grade/race (sessions are NOT summed:
+  a student can be enrolled in more than one session, so summing would double-count),
 - rename to the Zoho columns and add `source` and `pulled_at`.
 
+School, session number, program, and session type live in sessions.csv
+(generate-session-uid); join on session_id. There is no program table:
+grade and race each add up to the program totals per session and date.
+
 Output: attendance_by_{view}.csv with columns
-school_date_id, {view}, attendance_count, source, pulled_at
+session_id, date, {view}, attendance_count, enrollment, source, pulled_at
 """
 
 from datetime import datetime
@@ -16,15 +20,14 @@ from pathlib import Path
 import pandas as pd
 
 
-TASK_DIR = Path("zoho-layout")
+TASK_DIR = Path("aggregate-schools")
 INPUT_DIR = TASK_DIR / Path("input")
 OUTPUT_DIR = TASK_DIR / Path("output")
 
 PROJECTS = ["elem_midd", "high"]
 
-# view -> transform column that becomes the Zoho label column
+# view -> cleaned column that becomes the Zoho label column
 LABEL_COLUMNS = {
-    "program": "support_program",  # `group` is always "All Students" in the program view
     "grade": "group",
     "race": "group",
 }
@@ -49,16 +52,28 @@ def combine_projects(view: str) -> pd.DataFrame:
 
 
 def zoho_table(df: pd.DataFrame, view: str) -> pd.DataFrame:
-    """One row per (school_date_id, label), present summed across sessions."""
+    """One row per (session_id, date, label)."""
     label = LABEL_COLUMNS[view]
-    table = (
-        df.groupby(["school_date_id", label], as_index=False)["present"]
-        .sum()
-        .rename(columns={label: view, "present": "attendance_count"})
+    table = df.rename(
+        columns={
+            label: view,
+            "present": "attendance_count",
+            "session_enrollment": "enrollment",
+        }
     )
+
+    key = ["session_id", "date", view]
+    dupes = table[table.duplicated(key, keep=False)]
+    if len(dupes):
+        raise ValueError(
+            f"Expected one row per {key} in the {view} view:\n{dupes[key].to_string(index=False)}"
+        )
+
     table["source"] = SOURCE
     table["pulled_at"] = PULLED_AT
-    return table[["school_date_id", view, "attendance_count", "source", "pulled_at"]]
+    return table[
+        key + ["attendance_count", "enrollment", "source", "pulled_at"]
+    ].sort_values(key)
 
 
 def main():

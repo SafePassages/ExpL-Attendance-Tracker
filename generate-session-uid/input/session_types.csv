@@ -1,0 +1,29 @@
+school_code,session_number,session_type,note,human_check
+106,2627,after_school,ELOP22 rate 0.69 over 77 days,True
+106,2629,before_school,ELOP22 rate 0.07 over 78 days,True
+107,2627,after_school,ASES22 rate 0.83 over 77 days,True
+107,2629,before_school,ELOP22 rate 0.43 over 87 days; CHECK: rate is high for before-school,True
+115,2627,after_school,ASES22 rate 0.72 over 77 days,True
+115,2629,before_school,ELOP22 rate 0.21 over 79 days,True
+117,2627,after_school,ASES22 rate 0.71 over 83 days,True
+117,2629,before_school,ELOP22 rate 0.33 over 88 days,True
+119,2627,after_school,ASES22 rate 0.67 over 78 days,True
+119,2629,before_school,ELOP22 rate 0.31 over 85 days,True
+131,2528,after_school,ASES22 rate 0.62 over 78 days; CHECK: Laurel has 4 sessions,True; 1-5 grades
+131,2529,before_school,ELOP22 rate 0.14 over 78 days; CHECK: Laurel has 4 sessions,True
+131,2530,after_school,ELOP22 rate 0.59 over 78 days; CHECK: Laurel has 4 sessions,True; TK-K grades
+131,2531,after_school,ELOP22 rate 0.47 over 15 days; CHECK: Laurel has 4 sessions; only 15 days of data,"UED; this weird program, more after_school than not"
+152,2627,after_school,ASES22 rate 0.83 over 77 days,
+152,2628,before_school,ELOP22 rate 0.32 over 79 days,
+154,2627,after_school,ASES22 rate 0.77 over 77 days,
+175,2627,after_school,ASES22 rate 0.67 over 78 days,
+175,2628,before_school,ELOP22 rate 0.00 over 68 days; CHECK: 0 present all year,"For now, keep as before school"
+228,2627,after_school,21CCLC rate 0.86 over 79 days,
+228,2628,after_school,ASES22 rate 0.82 over 79 days,
+228,2629,after_school,ELOP22 rate 0.62 over 8 days; CHECK: only 8 days of data,updated; used Aeries
+232,2627,after_school,ASES22 rate 0.72 over 79 days; CCPA 6-8,
+232,2628,after_school,ASSETS rate 0.66 over 79 days; CCPA 9-12 (not before-school),
+235,2627,after_school,ASES22 rate 0.59 over 77 days,
+303,2627,after_school,ASSETS rate 0.24 over 77 days,
+338,2627,after_school,ASSETS rate 0.62 over 77 days,
+353,2627,after_school,ASSETS rate 0.66 over 80 days,
