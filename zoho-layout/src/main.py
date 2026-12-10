@@ -10,6 +10,7 @@ Output: attendance_by_{view}.csv with columns
 school_date_id, {view}, attendance_count, source, pulled_at
 """
 
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -29,7 +30,9 @@ LABEL_COLUMNS = {
 }
 
 SOURCE = "tableau"
-PULLED_AT = ""  # open question: download time vs run time, timezone
+# Time this task runs, local time. The date is what matters: Tableau is
+# believed to refresh overnight, so any run on a given day sees the same data.
+PULLED_AT = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def combine_projects(view: str) -> pd.DataFrame:

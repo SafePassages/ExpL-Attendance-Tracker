@@ -33,4 +33,4 @@ repos:
         name: block data files and secrets
         entry: Data files and secrets should not be committed
         language: fail
-        files: '(\.env(\..*)?|.*\.(xls|parquet|sqlite|db))$'
+        files: '(\.env(\..*)?|.*\.(xlsx?|parquet|sqlite|db))$'

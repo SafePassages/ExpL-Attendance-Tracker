@@ -9,8 +9,10 @@ from its `input/` (symlinks to earlier tasks' outputs) and writes only to its
 own `output/`.
 
 ```
-download-tableau  ->  transform-data  ->  generate-school-days
+download-tableau -> transform-data -> generate-school-days -> zoho-layout -> compile-output-files
 ```
+
+The finished files are in **`compile-output-files/output/`**.
 
 ## Setup
 
@@ -18,8 +20,10 @@ Runs locally on macOS with Python 3.12.
 
 ```
 uv venv .venv
-uv pip install pandas openpyxl playwright python-dotenv
+uv pip install -r requirements.txt
+uv pip install -r dev-requirements.txt   # pre-commit, ipykernel (development only)
 .venv/bin/playwright install chromium
+.venv/bin/pre-commit install
 ```
 
 Create `.env` in the repo root:
@@ -41,12 +45,37 @@ make etl                    # everything below, in order
 make download-tableau       # opens a browser, logs in, downloads 6 files
 make transform-data         # cleans the downloads
 make generate-school-days   # builds school_days.csv
+make zoho-layout            # builds the attendance tables in Zoho format
+make compile-output-files   # collects the 4 public files
 make help
 ```
 
 Run from the repo root. A failing step stops `make etl`.
 `make download-tableau` opens a visible Chromium window; leave it alone until
 it closes. The later steps can be rerun on their own without downloading again.
+
+## Output
+
+`compile-output-files/output/` (committed to git):
+
+| File | Columns |
+|---|---|
+| `school_days.csv` | `school_date_id, school_code, school_name, date` |
+| `attendance_by_program.csv` | `school_date_id, program, attendance_count, source, pulled_at` |
+| `attendance_by_grade.csv` | `school_date_id, grade, attendance_count, source, pulled_at` |
+| `attendance_by_race.csv` | `school_date_id, race, attendance_count, source, pulled_at` |
+
+- `school_date_id` is `{school_code}-{yyyy}-{mm}-{dd}`, e.g. `106-2026-08-10`.
+  It links each attendance row to `school_days`.
+- `attendance_count` is Tableau's Present Total, summed across a school's
+  sessions for that day.
+- `program` is Tableau's support program (`ASES22`, `ELOP22`, `21CCLC`,
+  `ASSETS`). `grade` and `race` use Tableau's labels (`Grade 1`, `Latino`, ...).
+- `source` is always `tableau`. `pulled_at` is when `zoho-layout` ran, local
+  time (`YYYY-MM-DD HH:MM:SS`).
+- `school_days` has every school x every date that appears in any download.
+
+Tableau lags real attendance by about 2-3 weeks because sites enter data late.
 
 ## Tasks
 
@@ -71,12 +100,9 @@ allows it up to 2 minutes per page.
 
 ### `transform-data`
 
-For each of the 6 downloads: drops unused columns, renames the rest,
-fills down the header-style columns that Tableau leaves blank, fails if any
-blank remains, and adds `school_code`. Writes a CSV per download to
-`transform-data/output/` with columns:
-
-`school_year, school_name, date, group, support_program, sess_num, present, absent, session_enrollment, school_code`
+For each download: drops unused columns, renames the rest, fills down the
+header-style columns that Tableau leaves blank, fails if any blank remains, and
+adds `school_code` and `school_date_id`. Writes one CSV per download.
 
 `school_code` is parsed from the Tableau school name (`"Chabot - 106"` ->
 `106`). Coliseum College Prep (CCPA) reports both its 6-8 and 9-12 programs
@@ -85,15 +111,20 @@ the session number.
 
 ### `generate-school-days`
 
-Builds `generate-school-days/output/school_days.csv`: every school code x every
-date that appears in any download.
+Builds `school_days.csv`: every school code x every date that appears in any
+download, with `school_name` from `schools.csv`.
 
-| Column | Example |
-|---|---|
-| `school_date_id` | `106-2026-08-10` (`{school_code}-{yyyy}-{mm}-{dd}`) |
-| `school_code` | `106` |
-| `school_name` | `Chabot` (from `schools.csv`) |
-| `date` | `2026-08-10` |
+### `zoho-layout`
+
+For each view (program, grade, race): combines the Elementary/Middle and High
+School files, sums attendance across sessions for each school day and
+program/grade/race, renames columns to the Zoho names, and adds `source` and
+`pulled_at`.
+
+### `compile-output-files`
+
+Copies `school_days.csv` and the three attendance tables into
+`compile-output-files/output/`.
 
 ## `schools.csv`
 
@@ -109,8 +140,7 @@ Coliseum College Prep Academy 6-8, CCPA 6-8, 232-2627
 There must be **exactly one row per school code** that appears in the data.
 If not, `generate-school-days` stops and lists the codes with 0 or 2+ rows.
 That usually means a new school appeared in Tableau (add a row) or a row was
-duplicated (delete the copy). This file is matched by `*.csv` in `.gitignore`,
-so it is not tracked by git; keep a copy.
+duplicated (delete the copy).
 
 ## Troubleshooting
 
@@ -123,15 +153,17 @@ so it is not tracked by git; keep a copy.
   symlinks is in `transform-data/input/` (e.g. `.DS_Store`). Remove it.
 - **`Expected no NAs`:** a download has a blank cell that filling down could not
   fix; open the file and check what changed in Tableau.
+- **`Each school code needs exactly one row in schools.csv`:** see above.
 - **Rebuilding an `input/` symlink:** create it from inside the `input/` folder
   with a relative path, e.g.
-  `cd transform-data/input && ln -s ../../download-tableau/output/*.xlsx .`
+  `cd zoho-layout/input && ln -s ../../transform-data/output/*.csv .`
+- **Commit fails after `ruff-format` "files were modified":** pre-commit
+  reformatted your Python. `git add` the files and commit again.
 
 ## Not built yet
 
-- `attendance_by_program`, `attendance_by_grade`, `attendance_by_race` (with
-  `school_date_id`, `attendance_count`, `source`, `pulled_at`).
-- A validate step that checks the tables against each other.
+- A validate step that stops the pipeline if the tables disagree (program,
+  grade, and race totals per school day; IDs present in `school_days`).
 
 Out of scope for now: the before-care dashboard, Aeries, enrollment, and
 automating the Zoho upload (done by hand).
