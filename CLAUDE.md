@@ -6,23 +6,25 @@ This repo root is where the ground-up rewrite of the ETL pipeline is built. The 
 
 - **One task (or smaller) at a time.** Brandon wants to move slowly. Never build the whole pipeline in one go. Finish a task, let him review, then move on.
 - **Build together, from scratch.** Read the old code in `legacy/` for what it reveals about the websites and how to scrape them. Do not copy its structure. Rebuild each block with Brandon.
-- **Brandon writes much of the code himself.** Keep his structure, function names, and style when helping; fix and fill in rather than rewrite. `transform-data` is his; ask before editing it beyond obvious one-line bug fixes or changes he asked for. He edits `schools.csv` himself.
+- **Brandon writes much of the code himself.** Keep his structure, function names, and style when helping; fix and fill in rather than rewrite. `clean-downloads` is his and best shows his style (small single-purpose functions with type hints and a one-line docstring, chained in `main`); ask before editing it beyond obvious one-line bug fixes or changes he asked for. He edits `schools.csv` and `session_types.csv` himself.
 - **Simple over clever.** The old code was AI-generated and over-engineered (speculative retries, fallbacks, config layers). Add machinery only to handle failures that have actually been observed. Delete anything speculative.
 - **Do not touch `legacy/`.** It holds the old pipeline (Tableau and Aeries code) and is frozen. Read it for reference only; never edit it, import it, or depend on it.
 - **No PII in any output.** Attendance is aggregate counts only.
 - **No new dependencies without asking.**
 - **Never read, print, or log `.env`.** It holds Tableau credentials.
 - Brandon prefers **complete scripts over snippets** when you propose code.
-- `make download-tableau` (and `make etl`) opens a browser and logs in with Brandon's credentials. Let Brandon run it; you can run the later tasks against the existing downloads.
-- **pre-commit** is installed as a git hook (`.pre-commit-config.yaml`): pre-commit-hooks basics, `ruff --fix`, `ruff-format`, and a hook that blocks `.env` / binary data files. `ruff-format` rewrites Python on commit, so files may change on disk after Brandon commits; take the on-disk version as current. Check code with `.venv/bin/pre-commit run --files <paths>`.
+- `make download-tableau` (and `make etl`) logs in with Brandon's credentials. Let Brandon run it; you can run the later tasks against the existing downloads.
+- **pre-commit** is installed as a git hook (`.pre-commit-config.yaml`): pre-commit-hooks basics, `ruff --fix`, `ruff-format`, and a hook that blocks `.env` / binary data files (`.xls`, `.xlsx`, ...). `ruff-format` rewrites Python on commit, so files may change on disk after Brandon commits; take the on-disk version as current. Check code with `.venv/bin/pre-commit run --files <paths>`. pre-commit also lints/formats `legacy/` (Brandon's choice; formatting changes there are allowed, logic changes are not).
 
 ## 1. Goal
 
-One command runs: download from Tableau, transform, and write the CSV tables that Zoho Analytics imports (upserts) from the committed files.
+One command runs: download from Tableau, clean, and write the CSV tables that Zoho Analytics imports (upserts). A GitHub Actions workflow runs it daily and publishes the tables.
 
-**Status:** `make etl` runs end to end and writes the four Zoho-ready CSVs to `compile-output-files/output/`. The remaining milestone piece is a **validate** task (section 4).
+**Status:** `make etl` runs end to end and writes the three Zoho-ready CSVs to `compile-output-files/output/`. The remaining milestone piece is a **validate** task (section 4).
 
-**Out of scope for now:** the before-care Tableau workbook (`AfterSchool_Attendance_BeforeCare`), Aeries integration, a separate enrollment table (`program_enrollment`, `attendance_by_ethnicity`), automation (Azure / GitHub Actions), and the Zoho upload itself (Zoho Analytics will pull the committed CSVs by scheduled URL import; Zoho Creator is only for alert emails, split off from this upload).
+**Downstream (not in this repo):** Zoho Analytics pulls the CSVs from the `data` release by scheduled URL import (upsert on the keys in section 3), e.g. `https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/sessions.csv` (Brandon confirmed Zoho follows the release redirect, 2026-12-11). Zoho Creator is used only for alert emails and is fed separately, not from this upload.
+
+**Out of scope for now:** the before-care Tableau workbook (`AfterSchool_Attendance_BeforeCare`), Aeries integration, a separate enrollment table, and Azure.
 
 ## 2. Data source
 
@@ -40,6 +42,7 @@ Two Tableau projects, three views each:
 | High School | `high` | `AfterSchool_Attendance_2425_HighSchools` | program, grade, race |
 
 - Each download is a crosstab **Excel (`.xlsx`)** of sheet `WS - Daily Atten`, saved directly as `download-tableau/output/{code}_{view}.xlsx`, e.g. `elem_midd_program.xlsx`, `high_race.xlsx`. (CSV was tried first; Tableau's CSV export is UTF-16 tab-separated and caused decode errors, so Brandon switched to Excel.)
+- The program views are no longer output to Zoho, but are still downloaded (Brandon's choice): `generate-session-uid` reads them, and the validate task can check grade/race totals against them.
 - Overwrite same-named files on each run.
 - All 6 downloads happen in **one Playwright session**; do not close and reopen the browser between downloads.
 - Browser: Playwright's bundled Chromium, `headless=True` (Brandon confirmed headless runs work, 2026-12-10).
@@ -58,120 +61,121 @@ Two Tableau projects, three views each:
 
 ### Crosstab columns (identical across both projects, except the year header)
 
-Header-style columns (year, school, date, program) are filled only in the first row of each group, with NAs below. **`DataFrame.ffill()` fixes this.** `transform-data` drops/renames as follows:
+Header-style columns (year, school, date, program) are filled only in the first row of each group, with NAs below. **`DataFrame.ffill()` fixes this.** `clean-downloads` drops/renames as follows:
 
 | Tableau column | Renamed to | Notes |
 |---|---|---|
 | `YR1` (elem_midd) / `YR` (high) | `school_year` | e.g. `2026-27` |
 | `Network, School, or Pathway` | `school_name` | `"{tableau name} - {school code}"`; `school_code` is parsed from it |
-| `Month, Day, Year of Calendar Date` | `date` | Text like `August 10, 2026`; parse with `format="%B %d, %Y"` |
+| `Month, Day, Year of Calendar Date` | `date` | Text like `August 10, 2026`; rewritten in place as `YYYY-MM-DD` |
 | `Group` | `group` | Race (Ethnicity) or grade, depending on the view; always `All Students` in the program view |
 | `Supp Prog` | `support_program` | Funding program: `ASES22`, `ELOP22`, `21CCLC`, `ASSETS` |
 | `Sess Num` | `sess_num` | Integer, e.g. `2627`. Present in all three views |
 | `Present Total` | `present` | **Attendance count (the important one)** |
-| `Absent Total` | `absent` | Kept in transform output; not output to Zoho |
+| `Absent Total` | `absent` | Kept in cleaned output; not output to Zoho |
 | `Session Enrollment` | `session_enrollment` | Output to Zoho as `enrollment`. Always equals `present + absent` |
 | `Program Days By Month`, `Max Session Enrollment`, `ADA pct`, `Present / Program Days` | (dropped) | |
 
-transform then adds `school_code` and `school_date_id` (section 3).
+`clean-downloads` then adds `school_code` and `session_id` (section 3).
 
 - The view is already at school level. Network and pathway rows do not appear.
 - Tableau school names are **not normalized**. Always identify a school by **`school_code`**, never by name.
-- **Sessions:** most schools have 1-3 `sess_num` values per day (Laurel uses `2528`-`2531`). Sessions are not before-school programs, but **a student can be enrolled in more than one session** (Brandon, 2026-12-10), so summing across sessions can double-count students. **Sessions are kept separate in the output; never sum across them in the pipeline.** Each session has exactly one support program, and `(school_date_id, label, sess_num)` is unique in every view.
 
-### `schools.csv` (school name lookup)
+### Sessions
 
-- Lives at `generate-school-days/input/schools.csv`; tracked in git. Brandon maintains it.
-- Columns: `School_Name, Short_Hand, OUSD_Code` (spaces after commas; read with `skipinitialspace=True`, `dtype=str`).
-- **One row per school code.** `OUSD_Code` matches the pipeline's `school_code` (including `232-2627` / `232-2628` for CCPA). `School_Name` feeds `school_name` in `school_days`.
-- `generate-school-days` fails loudly if any code in the data has zero or more than one row here (e.g. a new school, or duplicate rows).
+- A session (`Sess Num`) is one program at one school. Most schools have 1-3 sessions (Laurel has 4: `2528`-`2531`); 28 in 2026-27. Session numbers are distinct within a school but **not across schools** (`2627` is used at 14 schools), so a session is identified by `school_code` + `sess_num`.
+- **Each session has exactly one program** and one school year. A school can have several programs (one per session, e.g. UFSA `228`: 21CCLC, ASES22, ELOP22).
+- **Some sessions are before-school care** (Brandon, 2026-12-10); usually the session with the lowest present/enrollment at a multi-session school. Which ones is recorded by hand in `session_types.csv`, not inferred.
+- **A student can be enrolled in more than one session**, so summing across sessions can double-count students. **Sessions are kept separate in the output; never sum across them in the pipeline.** Zoho Analytics does any per-school roll-up (split by `session_type`).
+- CCPA (`232`) has one Tableau school code for two grade bands; its sessions are `232-2627` (6-8, elem_midd project) and `232-2628` (9-12, high project), both `after_school`. There is no CCPA special case in the code. MLA is already split by Tableau into distinct codes (`152` TK-5, `235` 6-8).
+
+### Lookup files (hand-maintained, in `generate-session-uid/input/`, tracked in git)
+
+`generate-session-uid` fails loudly if any key in the data has zero or more than one row in either file (e.g. a new school or session, or a duplicate row).
+
+- **`schools.csv`**: columns `School_Name, Short_Hand, OUSD_Code` (spaces after commas; read with `skipinitialspace=True`, `dtype=str`). One row per school code; `OUSD_Code` = `school_code` (CCPA is `232`). `School_Name` feeds `school_name`.
+- **`session_types.csv`**: columns `school_code, session_number, session_type, note, human_check`. One row per session. `session_type` must be `after_school` or `before_school`; the pipeline reads only the first three columns. First drafted by Claude from present/enrollment rates (2026-12-10), then reviewed and edited by Brandon. New session numbers (e.g. a new school year) need new rows.
 
 ## 3. Output tables
 
-Written to `compile-output-files/output/` (committed to git; it is the public output). Column names are exactly what Zoho expects; **all Zoho field names are lowercase.**
+Written to `compile-output-files/output/` (gitignored since 2026-12-11; the workflow publishes it to the `data` release, section 4). Column names are exactly what Zoho expects; **all Zoho field names are lowercase with underscores.**
 
-1. **`school_days.csv`**: `school_date_id`, `school_code`, `school_name`, `date`
-2. **`attendance_by_program.csv`**: `school_date_id`, `program`, `session_number`, `attendance_count`, `enrollment`, `source`, `pulled_at`
-3. **`attendance_by_grade.csv`**: `school_date_id`, `grade`, `session_number`, `attendance_count`, `enrollment`, `source`, `pulled_at`
-4. **`attendance_by_race.csv`**: `school_date_id`, `race`, `session_number`, `attendance_count`, `enrollment`, `source`, `pulled_at`
+| File | Columns | Key (Zoho upsert match columns) |
+|---|---|---|
+| `sessions.csv` (UID table) | `session_id, school_code, school_name, session_number, session_type, program, school_year` | `session_id` |
+| `attendance_by_grade.csv` | `session_id, date, grade, attendance_count, enrollment, source, pulled_at` | `session_id, date, grade` |
+| `attendance_by_race.csv` | `session_id, date, race, attendance_count, enrollment, source, pulled_at` | `session_id, date, race` |
 
-- One row per `(school_date_id, label, session_number)`. **No aggregation** across sessions (see section 2).
-- `session_number` = `sess_num`. `attendance_count` = `present`. `enrollment` = `session_enrollment` (= present + absent; it varies day to day).
-- `program` = `support_program` (`group` is always "All Students" in the program view).
-- `grade` and `race` are Tableau's labels as is (`Grade 1`, `Grade 10`, ..., `African American`, `Not Reported`, ...). Brandon wants grade labels kept as is.
+- **`session_id`** = `{school_code}-{sess_num}`, e.g. `106-2627`, `232-2628`. Built once, in `clean-downloads` (`add_session_id`); every later task just reads it. Never split an ID to recover its pieces.
+- `sessions` holds everything fixed per session; the attendance tables join to it on `session_id`.
+- Attendance tables: one row per `(session_id, date, label)`. **No aggregation** across sessions.
+- `date` = ISO `YYYY-MM-DD`. `attendance_count` = `present`. `enrollment` = `session_enrollment` (= present + absent; it varies day to day).
+- `grade` and `race` are Tableau's labels as is (`Grade 1`, `Grade 10`, ..., `Grade TK`, `African American`, `Not Reported`, ...). Brandon wants grade labels kept as is.
+- **No program table** (dropped 2026-12-10): per `(session_id, date)`, grade and race totals each equal the program view's totals exactly, and `program` is in `sessions`.
+- **No school_days table** (dropped 2026-12-10). Missing session-days are just absent rows; sessions run on different schedules, so a full grid would mix "not running" with "not entered".
 - `source` is always the literal `tableau` (until Aeries returns).
-- `pulled_at` = the time `zoho-layout` runs, local time, `YYYY-MM-DD HH:MM:SS`. The date is what matters (Tableau is believed to refresh overnight).
-
-### `school_code`
-
-- Text, parsed in `transform-data` (`add_school_code`) from `"{name} - {code}"`.
-- **CCPA exception:** CCPA 6-8 and 9-12 share Tableau code `232`, so its code becomes `232-{sess_num}`: `232-2627` (6-8, elem_midd project) and `232-2628` (9-12, high project). This is a single hard-coded rule in transform; every later task just reads `school_code`.
-- MLA is **already split by Tableau** into distinct codes (`152` TK-5, `235` 6-8); nothing to do.
-
-### `school_date_id`
-
-- Deterministic: **`{school_code}-{yyyy}-{mm}-{dd}`**, e.g. `106-2026-08-10`, `232-2627-2026-08-10`. (IDs do not all have the same number of `-` parts; never split an ID to recover its pieces.)
-- Built in two places: `transform-data` (`add_school_date_id`, carried into the attendance tables) and `generate-school-days` (which must build IDs for every school x date, including combinations with no data). It is **not** a pandas index.
-
-### `school_days` (the glue table)
-
-- Every school code found in the downloads x every date **observed in at least one download** (Brandon's decision; not every calendar date). 16 schools x 95 dates = 1,520 rows as of 2026-12-09.
-- If data exists for a holiday, site coordinators are responsible for marking it as a holiday in Tableau. We do not maintain a calendar.
+- `pulled_at` = the time `aggregate-schools` runs, local time, `YYYY-MM-DD HH:MM:SS`. The date is what matters (Tableau is believed to refresh overnight).
 
 ## 4. Pipeline design
 
-HRDAG-style (Patrick Ball) task folders, one per step, orchestrated by a **Makefile**: one target per task, plus `etl` (all tasks in order) and `help`.
+HRDAG-style (Patrick Ball) task folders, one per step, each doing one logical job, orchestrated by a **Makefile**: one target per task, plus `etl` (all tasks in order) and `help`.
 
 ```
 ExpL-Attendance-Tracker/
   Makefile
-  download-tableau/      output/ 6 xlsx                                   src/main.py
-  transform-data/        input/ -> 6 xlsx            output/ 6 csv          src/main.py
-  generate-school-days/  input/ -> 6 csv + schools.csv  output/school_days.csv  src/main.py
-  zoho-layout/           input/ -> 6 csv             output/ 3 attendance_by_*.csv  src/main.py
-  compile-output-files/  input/ -> school_days + 3 attendance tables  output/ (public, committed)  src/main.py
+  download-tableau/      output/ 6 xlsx                                                  src/main.py
+  clean-downloads/       input/ -> 6 xlsx                      output/ 6 csv               src/main.py
+  generate-session-uid/  input/ -> 6 csv + schools.csv + session_types.csv  output/sessions.csv  src/main.py
+  aggregate-schools/     input/ -> 4 grade/race csv            output/ 2 attendance_by_*.csv  src/main.py
+  compile-output-files/  input/ -> sessions + 2 attendance tables  output/ (public; published as release assets)  src/main.py
   legacy/                old pipeline, frozen
 ```
 
 1. **download-tableau**: one Playwright session, 6 xlsx downloads.
-2. **transform-data**: load the 6 xlsx, drop/rename columns, `ffill`, fail on any remaining NA, add `school_code` (CCPA rule) and `school_date_id`, write 6 CSVs with the same stems.
-3. **generate-school-days**: `school_days.csv` from observed dates x school codes, named via `schools.csv`.
-4. **zoho-layout**: per view, stack elem_midd + high, rename to Zoho columns (one row per `(school_date_id, label, session_number)`; fails on a duplicate key), add `source` and `pulled_at`.
-5. **compile-output-files**: copy `school_days.csv` and the three attendance tables into one public folder.
+2. **clean-downloads**: row-level cleaning only (no aggregation, no joins). Load the 6 xlsx, drop/rename columns, `ffill`, fail on any remaining NA, rewrite `date` as ISO, add `school_code` and `session_id`, write 6 CSVs with the same stems.
+3. **generate-session-uid**: `sessions.csv` from the distinct sessions in all 6 cleaned files (fails if a session has 2+ programs or school years), plus `school_name` (`schools.csv`) and `session_type` (`session_types.csv`), each attached with `attach_one` (exactly one match or fail).
+4. **aggregate-schools**: for grade and race, stack elem_midd + high, rename to Zoho columns (fails on a duplicate `(session_id, date, label)`), add `source` and `pulled_at`.
+5. **compile-output-files**: copy `sessions.csv` and the two attendance tables into one public folder.
 6. **validate** (next, not built): hard checks; failure stops the pipeline.
 
 - Each task folder has `input/` (only if the task has inputs), `output/`, and `src/main.py`.
 - Scripts run **from the repo root** (`.venv/bin/python <task>/src/main.py`, which is what the Makefile does); paths are root-relative (`download-tableau` uses `__file__`).
-- A task's `input/` contains **relative symlinks** (tracked in git) to earlier tasks' `output/` files. Create them from inside `input/`, e.g. `cd zoho-layout/input && ln -s ../../transform-data/output/*.csv .`. Do **not** use plain `ln` (hard links go stale when the upstream file is rewritten).
+- A task's `input/` contains **relative symlinks** (tracked in git) to earlier tasks' `output/` files. Create them from inside `input/`, e.g. `cd aggregate-schools/input && ln -s ../../clean-downloads/output/elem_midd_grade.csv .`. Do **not** use plain `ln` (hard links go stale when the upstream file is rewritten).
 - Inputs are never edited in place. A task only writes to its own `output/`.
-- `.gitignore` ignores every `output/` **except** `compile-output-files/output`.
-- Local only (Brandon's Mac). Python 3.12 in `.venv` (`uv venv .venv`; `uv pip install -r requirements.txt`, plus `dev-requirements.txt` for pre-commit / ipykernel).
+- `.gitignore` ignores every `output/`, including `compile-output-files/output` (published as release assets, not committed).
+- Development: Brandon's Mac, Python 3.12 in `.venv` (`uv venv .venv`; `uv pip install -r requirements.txt`, plus `dev-requirements.txt` for pre-commit / ipykernel). Scheduled runs: GitHub Actions (below).
+
+### GitHub Actions (`.github/workflows/etl.yml`)
+
+- Runs only in **`SafePassages/ExpL-Attendance-Tracker`** (job-level `if: github.repository == ...`). Brandon develops in his fork `Brandonminer333/ExpL-Attendance-Tracker`, where the job is skipped.
+- Triggers: `schedule` (`0 14 * * *`, UTC = 6am PST / 7am PDT) and `workflow_dispatch`. `concurrency: etl` prevents overlapping runs.
+- Steps: checkout, `setup-uv`, `.venv` with Python 3.12 + `requirements.txt`, `playwright install --with-deps chromium`, `mkdir -p` every task's `output/` (gitignored, so absent on checkout), `make etl` with `TABLEAU_USERNAME` / `TABLEAU_PASSWORD` from repo secrets (no `.env`; `load_dotenv()` is a no-op), upload the CSVs as an artifact (90 days), then `gh release upload data ... --clobber` (creates the `data` release if missing).
+- Unverified: whether `dashboards.ousd.org` allows logins from GitHub's cloud IPs. The first manual run will tell.
 
 ### Hard checks (validate task)
 
-- For each `school_date_id`, `attendance_count` and `enrollment` summed over each table must be **exactly equal** across program, grade, and race (this is a consistency check between views, not a student count). A mismatch is a hard failure. Holds for all IDs as of 2026-12-10.
-- Every `school_date_id` in an attendance table exists in `school_days`.
-- `(school_date_id, label, session_number)` is unique in each attendance table; `school_date_id` is unique in `school_days`.
+- Per `(session_id, date)`, `attendance_count` and `enrollment` summed in `attendance_by_grade` and in `attendance_by_race` must **exactly equal** the cleaned program view's totals. A mismatch (e.g. Tableau dropping or suppressing a grade/race group) is a hard failure. Holds for all session-days as of 2026-12-10.
+- Every `session_id` in an attendance table exists in `sessions`.
+- `session_id` is unique in `sessions`; `(session_id, date, label)` is unique in each attendance table.
 
 ## 5. Status
 
-**Done (2026-12-08 / 09):**
-- Audited the old scraper and dropped its over-engineering.
-- Built `download-tableau`, `transform-data`, `generate-school-days`, `zoho-layout`, `compile-output-files`, and the Makefile. `make etl` produces the four Zoho-ready CSVs.
-- Reorganized the repo (rewrite at root, `legacy/` frozen), added pre-commit.
+**Done:**
+- 2026-12-08 / 09: audited the old scraper; built `download-tableau`, the cleaning, school-day and Zoho-layout tasks, `compile-output-files`, and the Makefile; reorganized the repo (rewrite at root, `legacy/` frozen); added pre-commit.
+- 2026-12-10 / 11: moved to a session-level model. Renamed `transform-data` -> `clean-downloads`, `generate-school-days` -> `generate-session-uid`, `zoho-layout` -> `aggregate-schools`. Added `sessions.csv` and `session_types.csv`; dropped `school_days.csv`, `attendance_by_program.csv`, `school_date_id`, and the CCPA code rule; added `enrollment`; dates are ISO; downloads run headless.
+- 2026-12-11: added the GitHub Actions workflow; outputs moved from git to the `data` release.
 
 **Next:**
 - Build the **validate** task (checks above) and add it to `make etl`.
-- File size is not a concern: `attendance_by_race.csv` (largest) is ~850 KB for ~4 months with sessions and enrollment, so ~2.1 MB per school year. `check-added-large-files` (`--maxkb=1000`) only checks newly *added* files, and the output CSVs are already tracked, so it won't block their updates.
-- pre-commit lints/formats `legacy/` too (Brandon's choice; formatting changes there are allowed, logic changes are not). The data-block hook covers `.xls` and `.xlsx`.
+- Run the workflow by hand once in the SafePassages repo (after adding the secrets) to confirm Tableau login works from GitHub's servers.
 
 ## 6. Open questions
 
 Ask Brandon before depending on any of these.
 
 - **Tableau refresh time:** believed overnight; unverified. Matters for what `pulled_at`'s date means.
-- **`Sess Num`:** Are codes year-specific (they look like `2627` = 2026-27, but Laurel uses `2528`-`2531`)? If CCPA's change next year, update `add_school_code` and `schools.csv`.
+- **`Sess Num` across years:** Are codes year-specific (they look like `2627` = 2026-27, but Laurel uses `2528`-`2531`)? If a school reuses a session number in a later year, its `session_id` repeats and Zoho's upsert would overwrite that session's row (program, type, year) for past attendance too. The fix would be adding the year to `session_id`.
+- **Session overlap:** how many students are in more than one session? Until known, per-school totals across sessions are student-sessions, not students.
 - **Absent Total:** Dropped from Zoho output; confirm it stays out.
 - **Enrollment:** `enrollment` uses `Session Enrollment` (Brandon's choice). `Max Session Enrollment` is still not understood and stays dropped. A separate Tableau enrollment project exists with unknown accuracy. Deferred.
-- **Session overlap:** how many students are in more than one session? Until known, per-school totals across sessions are student-sessions, not students.
 - **Tableau vs Aeries:** Still need to understand the differences. Deferred while Aeries is on hold.

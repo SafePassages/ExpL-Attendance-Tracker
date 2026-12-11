@@ -9,6 +9,3 @@ __pycache__/
 
 # Sensitive
 .env
-
-# Ignores
-!compile-output-files/output
