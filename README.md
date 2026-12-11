@@ -12,7 +12,9 @@ lookup files) and writes only to its own `output/`.
 download-tableau -> clean-downloads -> generate-session-uid -> aggregate-schools -> compile-output-files
 ```
 
-The finished files are in **`compile-output-files/output/`**.
+The finished files are written to **`compile-output-files/output/`** (not
+tracked in git). The scheduled GitHub workflow publishes them to the `data`
+release, which is where Zoho Analytics imports them from.
 
 ## Setup
 
@@ -56,8 +58,17 @@ be rerun on their own without downloading again.
 
 ## Output
 
-`compile-output-files/output/` (committed to git; Zoho Analytics imports these
-by URL on a schedule):
+`compile-output-files/output/`, published by the workflow to the `data` release.
+Zoho Analytics imports each file by URL on a schedule:
+
+```
+https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/sessions.csv
+https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/attendance_by_grade.csv
+https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/attendance_by_race.csv
+```
+
+Use these `github.com/.../releases/download/...` URLs, never the
+`release-assets.githubusercontent.com` link they redirect to (it expires).
 
 | File | Columns | Unique key |
 |---|---|---|
@@ -83,6 +94,25 @@ by URL on a schedule):
   local time (`YYYY-MM-DD HH:MM:SS`).
 
 Tableau lags real attendance by about 2-3 weeks because sites enter data late.
+
+## Scheduled runs (GitHub Actions)
+
+`.github/workflows/etl.yml` runs `make etl` and publishes the results:
+
+- **When:** daily at 14:00 UTC (6am PST / 7am PDT), plus on demand from the
+  Actions tab ("Run workflow"). Cron is UTC only, scheduled runs can start late,
+  and they run from the default branch only. Schedule Zoho's import an hour or
+  more after the workflow.
+- **Where:** only in `SafePassages/ExpL-Attendance-Tracker`. In forks the job
+  is skipped.
+- **Secrets:** `TABLEAU_USERNAME` and `TABLEAU_PASSWORD` in the SafePassages
+  repo (Settings -> Secrets and variables -> Actions).
+- **Output:** the three CSVs replace the files on the `data` release (created on
+  the first run if missing), and each run's files are kept as an artifact for
+  90 days.
+- **To change the time:** edit the `cron` line (`minute hour * * *`, UTC).
+- GitHub disables scheduled workflows in a public repo after 60 days with no
+  commits; re-enable it from the Actions tab if that happens.
 
 ## Tasks
 
@@ -129,7 +159,7 @@ any session, date, and grade/race appears more than once.
 ### `compile-output-files`
 
 Copies `sessions.csv` and the two attendance tables into
-`compile-output-files/output/`.
+`compile-output-files/output/` (the folder the workflow publishes).
 
 ## Lookup files (maintained by hand)
 

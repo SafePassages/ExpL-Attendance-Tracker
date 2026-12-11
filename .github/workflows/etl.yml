@@ -1,0 +1,72 @@
+# Runs the full pipeline (make etl) and publishes the Zoho-ready CSVs.
+#
+# Zoho Analytics imports the files from the fixed `data` release:
+#   https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/<file>.csv
+# Each run replaces those files. A copy of every run is also kept as an artifact.
+#
+# Needs repo secrets TABLEAU_USERNAME and TABLEAU_PASSWORD
+# (Settings -> Secrets and variables -> Actions).
+
+name: ETL
+
+on:
+  schedule:
+    # UTC only: 14:00 UTC = 6am PST / 7am PDT. Runs on the default branch only,
+    # and can start late (or be skipped) when GitHub is busy.
+    - cron: "0 14 * * *"
+  workflow_dispatch: # "Run workflow" button on the Actions tab
+
+# Never run two pipelines at once (they'd overwrite each other's release files).
+concurrency:
+  group: etl
+  cancel-in-progress: false
+
+jobs:
+  etl:
+    # Only the SafePassages repo runs this; forks (e.g. Brandonminer333) skip it.
+    if: github.repository == 'SafePassages/ExpL-Attendance-Tracker'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # create/update the `data` release
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Install Python and dependencies
+        run: |
+          uv venv .venv --python 3.12
+          uv pip install --python .venv/bin/python -r requirements.txt
+          .venv/bin/playwright install --with-deps chromium
+
+      # output/ folders are gitignored, so a fresh checkout doesn't have them.
+      - name: Create output folders
+        run: |
+          for task in download-tableau clean-downloads generate-session-uid aggregate-schools compile-output-files; do
+            mkdir -p "$task/output"
+          done
+
+      - name: Run pipeline
+        env:
+          TABLEAU_USERNAME: ${{ secrets.TABLEAU_USERNAME }}
+          TABLEAU_PASSWORD: ${{ secrets.TABLEAU_PASSWORD }}
+        run: make etl
+
+      - name: Keep a copy of this run's files
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoho-csvs-${{ github.run_number }}
+          path: compile-output-files/output/*.csv
+          retention-days: 90
+
+      - name: Publish to the `data` release (what Zoho imports)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view data > /dev/null 2>&1; then
+            gh release create data --title "Latest attendance data" --latest=false \
+              --notes "Zoho Analytics imports these files. Replaced on every ETL run; do not edit by hand."
+          fi
+          gh release upload data compile-output-files/output/*.csv --clobber

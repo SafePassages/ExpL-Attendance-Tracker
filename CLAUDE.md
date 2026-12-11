@@ -18,13 +18,13 @@ This repo root is where the ground-up rewrite of the ETL pipeline is built. The 
 
 ## 1. Goal
 
-One command runs: download from Tableau, clean, and write the CSV tables that Zoho Analytics imports (upserts) from the committed files.
+One command runs: download from Tableau, clean, and write the CSV tables that Zoho Analytics imports (upserts). A GitHub Actions workflow runs it daily and publishes the tables.
 
 **Status:** `make etl` runs end to end and writes the three Zoho-ready CSVs to `compile-output-files/output/`. The remaining milestone piece is a **validate** task (section 4).
 
-**Downstream (not in this repo):** Zoho Analytics pulls the committed CSVs by scheduled URL import (upsert on the keys in section 3). Zoho Creator is used only for alert emails and is fed separately, not from this upload.
+**Downstream (not in this repo):** Zoho Analytics pulls the CSVs from the `data` release by scheduled URL import (upsert on the keys in section 3), e.g. `https://github.com/SafePassages/ExpL-Attendance-Tracker/releases/download/data/sessions.csv` (Brandon confirmed Zoho follows the release redirect, 2026-12-11). Zoho Creator is used only for alert emails and is fed separately, not from this upload.
 
-**Out of scope for now:** the before-care Tableau workbook (`AfterSchool_Attendance_BeforeCare`), Aeries integration, a separate enrollment table, and automation (Azure / GitHub Actions).
+**Out of scope for now:** the before-care Tableau workbook (`AfterSchool_Attendance_BeforeCare`), Aeries integration, a separate enrollment table, and Azure.
 
 ## 2. Data source
 
@@ -98,7 +98,7 @@ Header-style columns (year, school, date, program) are filled only in the first 
 
 ## 3. Output tables
 
-Written to `compile-output-files/output/` (committed to git; it is the public output). Column names are exactly what Zoho expects; **all Zoho field names are lowercase with underscores.**
+Written to `compile-output-files/output/` (gitignored since 2026-12-11; the workflow publishes it to the `data` release, section 4). Column names are exactly what Zoho expects; **all Zoho field names are lowercase with underscores.**
 
 | File | Columns | Key (Zoho upsert match columns) |
 |---|---|---|
@@ -127,7 +127,7 @@ ExpL-Attendance-Tracker/
   clean-downloads/       input/ -> 6 xlsx                      output/ 6 csv               src/main.py
   generate-session-uid/  input/ -> 6 csv + schools.csv + session_types.csv  output/sessions.csv  src/main.py
   aggregate-schools/     input/ -> 4 grade/race csv            output/ 2 attendance_by_*.csv  src/main.py
-  compile-output-files/  input/ -> sessions + 2 attendance tables  output/ (public, committed)  src/main.py
+  compile-output-files/  input/ -> sessions + 2 attendance tables  output/ (public; published as release assets)  src/main.py
   legacy/                old pipeline, frozen
 ```
 
@@ -142,8 +142,15 @@ ExpL-Attendance-Tracker/
 - Scripts run **from the repo root** (`.venv/bin/python <task>/src/main.py`, which is what the Makefile does); paths are root-relative (`download-tableau` uses `__file__`).
 - A task's `input/` contains **relative symlinks** (tracked in git) to earlier tasks' `output/` files. Create them from inside `input/`, e.g. `cd aggregate-schools/input && ln -s ../../clean-downloads/output/elem_midd_grade.csv .`. Do **not** use plain `ln` (hard links go stale when the upstream file is rewritten).
 - Inputs are never edited in place. A task only writes to its own `output/`.
-- `.gitignore` ignores every `output/` **except** `compile-output-files/output`.
-- Local only (Brandon's Mac). Python 3.12 in `.venv` (`uv venv .venv`; `uv pip install -r requirements.txt`, plus `dev-requirements.txt` for pre-commit / ipykernel).
+- `.gitignore` ignores every `output/`, including `compile-output-files/output` (published as release assets, not committed).
+- Development: Brandon's Mac, Python 3.12 in `.venv` (`uv venv .venv`; `uv pip install -r requirements.txt`, plus `dev-requirements.txt` for pre-commit / ipykernel). Scheduled runs: GitHub Actions (below).
+
+### GitHub Actions (`.github/workflows/etl.yml`)
+
+- Runs only in **`SafePassages/ExpL-Attendance-Tracker`** (job-level `if: github.repository == ...`). Brandon develops in his fork `Brandonminer333/ExpL-Attendance-Tracker`, where the job is skipped.
+- Triggers: `schedule` (`0 14 * * *`, UTC = 6am PST / 7am PDT) and `workflow_dispatch`. `concurrency: etl` prevents overlapping runs.
+- Steps: checkout, `setup-uv`, `.venv` with Python 3.12 + `requirements.txt`, `playwright install --with-deps chromium`, `mkdir -p` every task's `output/` (gitignored, so absent on checkout), `make etl` with `TABLEAU_USERNAME` / `TABLEAU_PASSWORD` from repo secrets (no `.env`; `load_dotenv()` is a no-op), upload the CSVs as an artifact (90 days), then `gh release upload data ... --clobber` (creates the `data` release if missing).
+- Unverified: whether `dashboards.ousd.org` allows logins from GitHub's cloud IPs. The first manual run will tell.
 
 ### Hard checks (validate task)
 
@@ -156,10 +163,11 @@ ExpL-Attendance-Tracker/
 **Done:**
 - 2026-12-08 / 09: audited the old scraper; built `download-tableau`, the cleaning, school-day and Zoho-layout tasks, `compile-output-files`, and the Makefile; reorganized the repo (rewrite at root, `legacy/` frozen); added pre-commit.
 - 2026-12-10 / 11: moved to a session-level model. Renamed `transform-data` -> `clean-downloads`, `generate-school-days` -> `generate-session-uid`, `zoho-layout` -> `aggregate-schools`. Added `sessions.csv` and `session_types.csv`; dropped `school_days.csv`, `attendance_by_program.csv`, `school_date_id`, and the CCPA code rule; added `enrollment`; dates are ISO; downloads run headless.
+- 2026-12-11: added the GitHub Actions workflow; outputs moved from git to the `data` release.
 
 **Next:**
 - Build the **validate** task (checks above) and add it to `make etl`.
-- File size is not a concern: `attendance_by_race.csv` (largest) is ~840 KB for ~4 months, so ~2.1 MB per school year. `check-added-large-files` (`--maxkb=1000`) only checks newly *added* files, and the output CSVs are already tracked, so it won't block their updates.
+- Run the workflow by hand once in the SafePassages repo (after adding the secrets) to confirm Tableau login works from GitHub's servers.
 
 ## 6. Open questions
 
