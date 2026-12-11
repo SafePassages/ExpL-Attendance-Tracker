@@ -149,7 +149,8 @@ ExpL-Attendance-Tracker/
 
 - Runs only in **`SafePassages/ExpL-Attendance-Tracker`** (job-level `if: github.repository == ...`). Brandon develops in his fork `Brandonminer333/ExpL-Attendance-Tracker`, where the job is skipped.
 - Triggers: `schedule` (`0 14 * * *`, UTC = 6am PST / 7am PDT) and `workflow_dispatch`. `concurrency: etl` prevents overlapping runs.
-- Steps: checkout, `setup-uv`, `.venv` with Python 3.12 + `requirements.txt`, `playwright install --with-deps chromium`, `mkdir -p` every task's `output/` (gitignored, so absent on checkout), `make etl` with `TABLEAU_USERNAME` / `TABLEAU_PASSWORD` from repo secrets (no `.env`; `load_dotenv()` is a no-op), upload the CSVs as an artifact (90 days), then `gh release upload data ... --clobber` (creates the `data` release if missing).
+- **The repo uses git's SHA-256 object format** (64-character commit IDs). `actions/checkout` assumes SHA-1 and fails with "couldn't find remote ref <id>", so the workflow checks out by hand (`git init --object-format=sha256`, fetch `github.ref`, checkout). Expect the same with any other action that fetches git history.
+- Steps: checkout, `.venv` with Python 3.12 + `requirements.txt`, `playwright install --with-deps chromium`, `mkdir -p` every task's `output/` (gitignored, so absent on checkout), `make etl` with `TABLEAU_USERNAME` / `TABLEAU_PASSWORD` from repo secrets (no `.env`; `load_dotenv()` is a no-op), upload the CSVs as an artifact (90 days), then `gh release upload data ... --clobber` (creates the `data` release if missing).
 - Unverified: whether `dashboards.ousd.org` allows logins from GitHub's cloud IPs. The first manual run will tell.
 
 ### Hard checks (validate task)

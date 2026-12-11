@@ -31,7 +31,15 @@ jobs:
       contents: write # create/update the `data` release
 
     steps:
-      - uses: actions/checkout@v4
+      # This repo uses git's SHA-256 object format. actions/checkout assumes
+      # SHA-1 ("couldn't find remote ref <64-char id>"), so check out by hand.
+      - name: Check out
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch --depth 1 origin "${{ github.ref }}"
+          git checkout --detach FETCH_HEAD
+          git log -1 --format='Checked out %H'
 
       - uses: astral-sh/setup-uv@v5
 
@@ -64,6 +72,7 @@ jobs:
       - name: Publish to the `data` release (what Zoho imports)
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           if ! gh release view data > /dev/null 2>&1; then
             gh release create data --title "Latest attendance data" --latest=false \
