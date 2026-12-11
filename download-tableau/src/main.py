@@ -12,7 +12,7 @@ from playwright.sync_api import sync_playwright
 BASE_URL = "https://dashboards.ousd.org"
 ELEM_MIDD = "AfterSchool_Attendance_2425_ElementaryMiddle"
 HIGH = "AfterSchool_Attendance_2425_HighSchools"
-HIGH_TIMEOUT = 120_000  # high school dashboard is slow
+HIGH_TIMEOUT = 300_000  # 5 min; high school is slow (120 s timed out in Actions)
 
 # output file suffix -> View by Group value (None = saved default, All Students)
 GROUPS = {"program": None, "grade": "Grade", "race": "Ethnicity"}

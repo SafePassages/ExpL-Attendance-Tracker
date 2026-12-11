@@ -133,7 +133,7 @@ dashboard, changing **View by Group**:
 
 Files are overwritten on each run. The High Schools dashboard is slow and can
 hang, so the script pauses its auto updates after the first page loads and
-allows it up to 2 minutes per page.
+allows it up to 5 minutes per page.
 
 ### `clean-downloads`
 

@@ -46,7 +46,7 @@ Two Tableau projects, three views each:
 - Overwrite same-named files on each run.
 - All 6 downloads happen in **one Playwright session**; do not close and reopen the browser between downloads.
 - Browser: Playwright's bundled Chromium, `headless=True` (Brandon confirmed headless runs work, 2026-12-10).
-- The high school dashboard is slow. It gets a 120 s timeout (`HIGH_TIMEOUT`) vs Playwright's 30 s default.
+- The high school dashboard is slow. It gets a 5 min timeout (`HIGH_TIMEOUT = 300_000`; 120 s timed out on GitHub Actions, 2026-12-11) vs Playwright's 30 s default. The workflow job limit is 60 min to fit it.
 - Login uses `TABLEAU_USERNAME` / `TABLEAU_PASSWORD` from `.env`, loaded with `python-dotenv` (`load_dotenv()`).
 
 ### Tableau site facts (verified 2026-12-08)

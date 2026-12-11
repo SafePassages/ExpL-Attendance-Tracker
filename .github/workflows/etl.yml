@@ -26,7 +26,7 @@ jobs:
     # Only the SafePassages repo runs this; forks (e.g. Brandonminer333) skip it.
     if: github.repository == 'SafePassages/ExpL-Attendance-Tracker'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60 # high school pages can each wait up to 5 min (HIGH_TIMEOUT)
     permissions:
       contents: write # create/update the `data` release
 
