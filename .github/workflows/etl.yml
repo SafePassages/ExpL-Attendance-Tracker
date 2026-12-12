@@ -11,9 +11,10 @@ name: ETL
 
 on:
   schedule:
-    # UTC only: 14:00 UTC = 6am PST / 7am PDT. Runs on the default branch only,
-    # and can start late (or be skipped) when GitHub is busy.
-    - cron: "0 14 * * *"
+    # Daily at 7am Pacific Standard Time. Cron is UTC only: 15:00 UTC = 7am PST,
+    # but 8am PDT (Mar-Nov). Runs on the default branch only, and can start late
+    # (or be skipped) when GitHub is busy.
+    - cron: "0 15 * * *"
   workflow_dispatch: # "Run workflow" button on the Actions tab
 
 # Never run two pipelines at once (they'd overwrite each other's release files).
