@@ -91,7 +91,7 @@ Use these `github.com/.../releases/download/...` URLs, never the
   no program table: grade and race each add up to the program totals per
   session and date, and the program is in `sessions`.
 - `source` is always `tableau`. `pulled_at` is when `aggregate-schools` ran,
-  local time (`YYYY-MM-DD HH:MM:SS`).
+  in Pacific time (`YYYY-MM-DD HH:MM:SS`), including on GitHub Actions.
 
 Tableau lags real attendance by about 2-3 weeks because sites enter data late.
 
@@ -99,7 +99,7 @@ Tableau lags real attendance by about 2-3 weeks because sites enter data late.
 
 `.github/workflows/etl.yml` runs `make etl` and publishes the results:
 
-- **When:** daily at 14:00 UTC (6am PST / 7am PDT), plus on demand from the
+- **When:** daily at 7am PST (15:00 UTC; 8am during daylight saving), plus on demand from the
   Actions tab ("Run workflow"). Cron is UTC only, scheduled runs can start late,
   and they run from the default branch only. Schedule Zoho's import an hour or
   more after the workflow.

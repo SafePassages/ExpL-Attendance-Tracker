@@ -15,6 +15,7 @@ session_id, date, {view}, attendance_count, enrollment, source, pulled_at
 """
 
 from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import pandas as pd
@@ -33,9 +34,10 @@ LABEL_COLUMNS = {
 }
 
 SOURCE = "tableau"
-# Time this task runs, local time. The date is what matters: Tableau is
-# believed to refresh overnight, so any run on a given day sees the same data.
-PULLED_AT = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+# Time this task runs, in Pacific time (GitHub Actions runs in UTC). The date is
+# what matters: Tableau is believed to refresh overnight, so any run on a given
+# day sees the same data.
+PULLED_AT = datetime.now(ZoneInfo("America/Los_Angeles")).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def combine_projects(view: str) -> pd.DataFrame:
